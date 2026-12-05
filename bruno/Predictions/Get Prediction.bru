@@ -1,0 +1,11 @@
+meta {
+  name: Get Prediction
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/predictions/{{detectionId}}
+  body: none
+  auth: none
+}

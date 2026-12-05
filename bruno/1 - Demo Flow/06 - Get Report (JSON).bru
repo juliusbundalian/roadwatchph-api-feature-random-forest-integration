@@ -1,0 +1,15 @@
+meta {
+  name: 06 - Get Report (JSON)
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/reports/{{detectionId}}
+  body: none
+  auth: none
+}
+
+params:query {
+  format: json
+}

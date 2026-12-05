@@ -1,0 +1,39 @@
+{
+  "version": "dpwh-bootstrap-rules-v1",
+  "rules": {
+    "asphalt": {
+      "low": {
+        "eligible": ["cold_mix_patching", "hot_mix_patching"],
+        "preferred": "cold_mix_patching",
+        "explanations": ["Low-severity asphalt is eligible for patching; cold mix is the bootstrap preference."]
+      },
+      "medium": {
+        "eligible": ["hot_mix_patching", "cold_mix_patching"],
+        "preferred": "hot_mix_patching",
+        "explanations": ["Medium-severity asphalt is eligible for hot- or cold-mix patching; hot mix is preferred."]
+      },
+      "high": {
+        "eligible": ["hot_mix_patching", "cold_mix_patching"],
+        "preferred": "hot_mix_patching",
+        "explanations": ["High-severity asphalt is eligible for hot- or cold-mix patching; hot mix is preferred."]
+      }
+    },
+    "concrete": {
+      "low": {
+        "eligible": ["scaling_repair"],
+        "preferred": "scaling_repair",
+        "explanations": ["Low-severity concrete is eligible for scaling repair."]
+      },
+      "medium": {
+        "eligible": ["hot_mix_patching", "pavement_reblocking"],
+        "preferred": "hot_mix_patching",
+        "explanations": ["Medium-severity concrete is eligible for patching or reblocking; hot mix is the bootstrap preference."]
+      },
+      "high": {
+        "eligible": ["pavement_reblocking"],
+        "preferred": "pavement_reblocking",
+        "explanations": ["High-severity concrete is eligible for pavement reblocking."]
+      }
+    }
+  }
+}

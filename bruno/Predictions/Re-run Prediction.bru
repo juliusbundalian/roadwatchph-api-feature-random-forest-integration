@@ -1,0 +1,11 @@
+meta {
+  name: Re-run Prediction
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/predictions/{{detectionId}}
+  body: none
+  auth: none
+}

@@ -1,0 +1,446 @@
+openapi: 3.0.3
+info:
+  title: RoadWatch Backend API
+  description: AI-Assisted Pothole Detection and DPWH Repair Reporting System API Contract.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+paths:
+  /devices:
+    post:
+      summary: Register a new Pi/dashcam device
+      operationId: registerDevice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - label
+              properties:
+                label:
+                  type: string
+                  example: "vehicle-route-01"
+      responses:
+        '201':
+          description: Device registered successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  device_id:
+                    type: string
+                    example: "dev_abc123"
+                  label:
+                    type: string
+                    example: "vehicle-route-01"
+                  api_key:
+                    type: string
+                    description: "Unhashed API key. Show only once."
+                    example: "rw_key_xyz987"
+                  registered_at:
+                    type: string
+                    format: date-time
+
+  /detections:
+    post:
+      summary: Idempotently accept one pothole event and enqueue recommendation work
+      description: >-
+        When client_event_id is supplied, scene_id and evidence_sha256 are also
+        required. GNSS and measurement provenance fields remain optional and are
+        validated when supplied; clients must omit unavailable values rather than
+        fabricate them. Replaying the same normalized immutable event content
+        returns the original detection even if operator review or later lifecycle
+        updates changed live detection fields. Reusing the same device-scoped
+        client_event_id with different immutable content returns 409. During the
+        legacy transition, pre-fingerprint rows remain duplicate-compatible and
+        are not backfilled from mutable live fields.
+      operationId: submitDetection
+      security:
+        - DeviceApiKey: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - detected_at
+                - lat
+                - lng
+                - accuracy_m
+                - model_version
+                - area_cm2
+                - diameter_cm
+                - depth_cm
+                - segmentation_confidence
+                - image
+              properties:
+                detected_at:
+                  type: string
+                  format: date-time
+                lat:
+                  type: number
+                  format: float
+                  example: 14.5995
+                lng:
+                  type: number
+                  format: float
+                  example: 120.9842
+                accuracy_m:
+                  type: number
+                  format: float
+                  example: 3.5
+                model_version:
+                  type: string
+                  example: "yolov8-seg-v1.0"
+                area_cm2:
+                  type: number
+                  format: float
+                  example: 450.5
+                diameter_cm:
+                  type: number
+                  format: float
+                  example: 24.0
+                depth_cm:
+                  type: number
+                  format: float
+                  example: 8.5
+                segmentation_confidence:
+                  type: number
+                  format: float
+                  example: 0.89
+                image:
+                  type: string
+                  format: binary
+                client_event_id: {type: string, description: Stable device-generated idempotency identity}
+                scene_id: {type: string, description: Groups separate potholes observed in one scene}
+                antenna_lat: {type: number, nullable: true}
+                antenna_lng: {type: number, nullable: true}
+                gps_fix_age_ms: {type: integer, nullable: true}
+                gps_quality: {type: string, nullable: true}
+                satellite_count: {type: integer, nullable: true}
+                hdop: {type: number, nullable: true}
+                heading_deg: {type: number, nullable: true}
+                pothole_offset_east_m: {type: number, nullable: true}
+                pothole_offset_north_m: {type: number, nullable: true}
+                coordinates_corrected: {type: boolean, nullable: true}
+                max_depth_cm: {type: number, nullable: true}
+                edge_severity_level: {type: string, enum: [low, medium, high], nullable: true}
+                surface_type: {type: string, enum: [asphalt, concrete, unknown], nullable: true}
+                surface_source: {type: string, enum: [configured, operator_review, vision_model], nullable: true}
+                measurement_confidence: {type: number, minimum: 0, maximum: 1, nullable: true}
+                calibration_version: {type: string, nullable: true}
+                depth_model_version: {type: string, nullable: true}
+                measurement_method: {type: string, nullable: true}
+                evidence_sha256: {type: string, pattern: '^[0-9a-f]{64}$', nullable: true}
+      responses:
+        '201':
+          description: New event accepted; recommendation_status is pending or needs_surface_review
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                  device_id:
+                    type: string
+                  detected_at:
+                    type: string
+                    format: date-time
+                  lat:
+                    type: number
+                  lng:
+                    type: number
+                  image_ref:
+                    type: string
+                  duplicate:
+                    type: boolean
+                    example: false
+                  status:
+                    type: string
+                    example: "received"
+                  ingestion_status: {type: string, example: accepted}
+                  measurement_status: {type: string, example: valid}
+                  recommendation_status: {type: string, example: pending}
+                  repair_status: {type: string, example: unrepaired}
+                  info:
+                    type: object
+                    properties:
+                      severity_class:
+                        type: string
+                        example: "moderate"
+        '200':
+          description: Idempotent replay; returns the original detection with duplicate=true
+        '400': {description: Invalid multipart event or evidence}
+        '401': {description: Invalid or missing X-Device-API-Key}
+        '409': {description: client_event_id is already associated with different immutable content}
+        '422': {description: Request schema validation failed}
+        '429': {description: Throttled; device should retry with backoff}
+        '500': {description: Retryable server failure}
+    get:
+      summary: List pothole detections with filters
+      operationId: listDetections
+      parameters:
+        - name: device_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: severity
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [minor, moderate, severe]
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: A list of detections
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: string
+                      format: uuid
+                    device_id:
+                      type: string
+                    detected_at:
+                      type: string
+                      format: date-time
+                    lat:
+                      type: number
+                    lng:
+                      type: number
+                    status:
+                      type: string
+
+  /detections/batch:
+    post:
+      summary: Submit multiple detections (offline sync)
+      operationId: batchSubmitDetections
+      security:
+        - DeviceApiKey: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                required:
+                  - detected_at
+                  - lat
+                  - lng
+                  - accuracy_m
+                  - model_version
+                  - area_cm2
+                  - diameter_cm
+                  - depth_cm
+                  - segmentation_confidence
+                  - image_base64
+                properties:
+                  detected_at:
+                    type: string
+                    format: date-time
+                  lat:
+                    type: number
+                  lng:
+                    type: number
+                  accuracy_m:
+                    type: number
+                  model_version:
+                    type: string
+                  area_cm2:
+                    type: number
+                  diameter_cm:
+                    type: number
+                  depth_cm:
+                    type: number
+                  segmentation_confidence:
+                    type: number
+                  image_base64:
+                    type: string
+                    description: "Base64 encoded image content for offline sync"
+      responses:
+        '201':
+          description: Batch processed successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  processed:
+                    type: integer
+                    example: 5
+
+  /detections/{id}:
+    get:
+      summary: Retrieve a single detection with its features and prediction
+      operationId: getDetection
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Detection details
+          content:
+            application/json:
+              schema:
+                type: object
+
+  /predictions/{detection_id}:
+    get:
+      summary: Get the repair prediction for a detection
+      operationId: getPrediction
+      parameters:
+        - name: detection_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Prediction details
+    post:
+      summary: Re-run prediction for a detection
+      operationId: runPrediction
+      parameters:
+        - name: detection_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Updated prediction details
+
+  /reports/{detection_id}:
+    get:
+      summary: Retrieve the generated report (JSON or PDF redirect)
+      operationId: getReport
+      parameters:
+        - name: detection_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: format
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [json, pdf]
+            default: json
+      responses:
+        '200':
+          description: Report data or redirect to PDF file
+
+  /materials:
+    get:
+      summary: List all repair materials and unit costs
+      operationId: listMaterials
+      responses:
+        '200':
+          description: List of materials
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+
+  /outcomes/{detection_id}:
+    post:
+      summary: Record the actual repair outcome for a detection
+      security: [{OperatorApiKey: []}]
+      parameters:
+        - {name: detection_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/RepairOutcomeInput'}
+      responses:
+        '201': {description: Unreviewed outcome created; training_eligible=false}
+        '401': {description: Invalid operator credential}
+        '404': {description: Detection not found}
+        '409': {description: Outcome already exists}
+        '422': {description: Invalid outcome}
+
+  /outcomes/{outcome_id}/validate:
+    post:
+      summary: Validate an outcome for future training eligibility
+      security: [{OperatorApiKey: []}]
+      parameters:
+        - {name: outcome_id, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties: {reason: {type: string, minLength: 1, maxLength: 500}}
+      responses:
+        '200': {description: Validated idempotently; training_eligible=true}
+        '401': {description: Invalid operator credential}
+        '404': {description: Outcome not found}
+
+components:
+  securitySchemes:
+    DeviceApiKey:
+      type: apiKey
+      name: X-Device-API-Key
+      in: header
+    OperatorApiKey:
+      type: apiKey
+      name: X-Operator-API-Key
+      in: header
+  schemas:
+    RepairOutcomeInput:
+      type: object
+      required: [actual_method, follow_up_condition]
+      properties:
+        actual_method:
+          type: string
+          enum: [hot_mix_patching, cold_mix_patching, pavement_reblocking, scaling_repair]
+        actual_materials: {type: array, items: {type: object}}
+        actual_material_cost: {type: string, nullable: true, description: Decimal PHP amount}
+        actual_labor_cost: {type: string, nullable: true, description: Decimal PHP amount}
+        completion_status: {type: string, enum: [completed, partial, failed]}
+        follow_up_condition: {type: string, maxLength: 500}
+        rework_required: {type: boolean}

@@ -1,0 +1,33 @@
+meta {
+  name: 08 - Submit Batch
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/detections/batch
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+  X-Device-API-Key: {{apiKey}}
+}
+
+body:json {
+  [
+    {
+      "detected_at": "2026-07-22T10:05:00Z",
+      "lat": 14.5995,
+      "lng": 120.9842,
+      "accuracy_m": 3.0,
+      "model_version": "yolov8-seg-v1.0",
+      "area_cm2": 320.0,
+      "diameter_cm": 20.0,
+      "depth_cm": 5.2,
+      "segmentation_confidence": 0.92,
+      "image_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    }
+  ]
+}

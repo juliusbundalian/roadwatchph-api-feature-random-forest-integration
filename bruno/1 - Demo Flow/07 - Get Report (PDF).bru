@@ -1,0 +1,11 @@
+meta {
+  name: 07 - Get Report (PDF)
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/reports/{{detectionId}}?format=pdf
+  body: none
+  auth: none
+}

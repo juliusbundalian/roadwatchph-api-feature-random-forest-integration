@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# ML model artifacts (regenerated during Docker build)
+ml/models/
+
+# Local storage fallback (runtime generated)
+local_storage/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+
+# Database (test)
+test.db
+
+# Docker volumes
+pgdata/
+
+# Web frontend
+web/node_modules/
+web/dist/
+
+# Local Git worktrees
+.worktrees/

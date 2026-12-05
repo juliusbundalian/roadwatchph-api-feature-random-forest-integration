@@ -1,0 +1,21 @@
+meta {
+  name: 01 - Register Device
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/devices
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "label": "Demo Dashcam Unit"
+  }
+}

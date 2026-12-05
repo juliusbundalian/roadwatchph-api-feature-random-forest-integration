@@ -1,0 +1,28 @@
+meta {
+  name: 02 - Submit Detection
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/detections
+  body: multipartForm
+  auth: none
+}
+
+headers {
+  X-Device-API-Key: {{apiKey}}
+}
+
+body:multipart-form {
+  detected_at: 2026-07-22T10:00:00Z
+  lat: 14.5995
+  lng: 120.9842
+  accuracy_m: 3.5
+  model_version: yolov8-seg-v1.0
+  area_cm2: 450.5
+  diameter_cm: 24.0
+  depth_cm: 8.5
+  segmentation_confidence: 0.89
+  image: @file(./sample_pothole.jpg)
+}

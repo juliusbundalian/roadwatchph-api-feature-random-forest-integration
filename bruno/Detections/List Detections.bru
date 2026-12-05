@@ -1,0 +1,19 @@
+meta {
+  name: List Detections
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/detections?limit=20&offset=0
+  body: none
+  auth: none
+}
+
+params:query {
+  limit: 20
+  offset: 0
+  ~device_id: 
+  ~severity: moderate
+  ~status: predicted
+}
